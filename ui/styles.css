@@ -1,0 +1,940 @@
+/* Windows 11 Fluent 2 Design System */
+:root {
+    --radius-card: 8px;
+    --radius-control: 6px;
+    --accent-rain: #0078d4;
+}
+
+body.win11-light {
+    --surface-base: #f3f4f8;
+    --card-bg: rgba(255, 255, 255, 0.88);
+    --card-bg-hover: rgba(255, 255, 255, 0.96);
+    --card-stroke: rgba(0, 0, 0, 0.075);
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 0 0 0 rgba(0, 0, 0, 0);
+    --drawer-bg: rgba(249, 250, 252, 0.96);
+    --drawer-shadow: 0 8px 24px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.06);
+    --control-bg: rgba(255, 255, 255, 0.78);
+    --control-hover: rgba(243, 245, 249, 0.95);
+    --control-stroke: rgba(0, 0, 0, 0.09);
+    --control-subtle-hover: rgba(0, 0, 0, 0.04);
+    --text-primary: #1a1d21;
+    --text-secondary: #4e5662;
+    --text-muted: #68707d;
+    --divider: rgba(0, 0, 0, 0.065);
+    --accent: #0067c0;
+    --accent-text: #ffffff;
+    --accent-rain: #0078d4;
+    --track-bg: rgba(0, 0, 0, 0.10);
+    --now-item-bg: rgba(0, 103, 192, 0.08);
+    --now-item-stroke: rgba(0, 103, 192, 0.22);
+    --topbar-scrolled-bg: rgba(243, 244, 248, 0.94);
+    --scrollbar-thumb: rgba(0, 0, 0, 0.22);
+    --dot-bg: #ffffff;
+    --dot-stroke: rgba(0, 0, 0, 0.45);
+    --toast-bg: #20242c;
+    --toast-text: #ffffff;
+    --svg-ink: #2c3340;
+    --svg-track: rgba(0, 0, 0, 0.14);
+    --icon-sun: #f59e0b;
+    --icon-moon: #5c7099;
+    --icon-cloud: #8fa3bd;
+    --icon-cloud-dark: #6b809c;
+    --icon-rain: #0078d4;
+    --icon-snow: #5aa9e6;
+    --fade-rgb: 243, 244, 248;
+    --hero-top-ink: #ffffff;
+    --hero-top-btn-bg: rgba(16, 28, 48, 0.24);
+    --hero-top-btn-hover: rgba(16, 28, 48, 0.36);
+    --hero-top-btn-stroke: rgba(255, 255, 255, 0.22);
+}
+
+body.win11-dark {
+    --surface-base: #1c1e24;
+    --card-bg: rgba(36, 40, 48, 0.82);
+    --card-bg-hover: rgba(46, 51, 60, 0.90);
+    --card-stroke: rgba(255, 255, 255, 0.075);
+    --card-shadow: none;
+    --drawer-bg: rgba(38, 41, 49, 0.96);
+    --drawer-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    --control-bg: rgba(255, 255, 255, 0.065);
+    --control-hover: rgba(255, 255, 255, 0.11);
+    --control-stroke: rgba(255, 255, 255, 0.09);
+    --control-subtle-hover: rgba(255, 255, 255, 0.06);
+    --text-primary: rgba(255, 255, 255, 0.96);
+    --text-secondary: rgba(255, 255, 255, 0.74);
+    --text-muted: rgba(255, 255, 255, 0.54);
+    --divider: rgba(255, 255, 255, 0.07);
+    --accent: #60cdff;
+    --accent-text: #0f1724;
+    --accent-rain: #60cdff;
+    --track-bg: rgba(255, 255, 255, 0.12);
+    --now-item-bg: rgba(96, 205, 255, 0.12);
+    --now-item-stroke: rgba(96, 205, 255, 0.30);
+    --topbar-scrolled-bg: rgba(28, 30, 36, 0.94);
+    --scrollbar-thumb: rgba(255, 255, 255, 0.24);
+    --dot-bg: #ffffff;
+    --dot-stroke: rgba(15, 23, 36, 0.75);
+    --toast-bg: #323640;
+    --toast-text: #ffffff;
+    --svg-ink: #e8eef7;
+    --svg-track: rgba(255, 255, 255, 0.20);
+    --icon-sun: #ffd60a;
+    --icon-moon: #e6eeff;
+    --icon-cloud: #d8e3f0;
+    --icon-cloud-dark: #a6b7ce;
+    --icon-rain: #60cdff;
+    --icon-snow: #dff2ff;
+    --fade-rgb: 28, 30, 36;
+    --hero-top-ink: #ffffff;
+    --hero-top-btn-bg: rgba(16, 22, 34, 0.30);
+    --hero-top-btn-hover: rgba(16, 22, 34, 0.44);
+    --hero-top-btn-stroke: rgba(255, 255, 255, 0.18);
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: "Segoe UI Variable Text", "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+    color: var(--text-primary);
+    background: var(--surface-base);
+    font-size: 13px;
+    line-height: 1.4;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+input {
+    -webkit-user-select: text;
+    user-select: text;
+    font-family: inherit;
+}
+
+/* Full-window atmospheric weather backdrop & foreground overlay */
+#weather-bg-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+}
+
+.win11-surface-veil {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: linear-gradient(
+        180deg,
+        rgba(var(--fade-rgb), 0.00) 0%,
+        rgba(var(--fade-rgb), 0.06) 56%,
+        rgba(var(--fade-rgb), 0.78) 72%,
+        rgba(var(--fade-rgb), 0.78) 100%
+    );
+}
+
+body.win11-dark .win11-surface-veil {
+    background: linear-gradient(
+        180deg,
+        rgba(var(--fade-rgb), 0.00) 0%,
+        rgba(var(--fade-rgb), 0.06) 56%,
+        rgba(var(--fade-rgb), 0.72) 72%,
+        rgba(var(--fade-rgb), 0.72) 100%
+    );
+}
+
+.win11-scroll-veil {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: var(--surface-base);
+    opacity: 0;
+}
+
+#weather-overlay-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 5;
+    pointer-events: none;
+}
+
+.app-shell {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+/* Fluent Command Top Bar */
+.topbar {
+    position: relative;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px 8px;
+    border-bottom: 1px solid transparent;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.topbar.scrolled {
+    background: var(--topbar-scrolled-bg);
+    border-bottom-color: var(--divider);
+}
+
+.city-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 195px;
+    height: 30px;
+    padding: 0 10px 0 8px;
+    border: 1px solid var(--hero-top-btn-stroke);
+    border-radius: var(--radius-control);
+    background: var(--hero-top-btn-bg);
+    color: var(--hero-top-ink);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.city-trigger:hover {
+    background: var(--hero-top-btn-hover);
+}
+
+.city-trigger:active {
+    opacity: 0.88;
+}
+
+.city-trigger-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.icon-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--hero-top-btn-stroke);
+    background: var(--hero-top-btn-bg);
+    color: var(--hero-top-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 600;
+    transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.icon-btn:hover {
+    background: var(--hero-top-btn-hover);
+}
+
+.icon-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
+}
+
+.topbar.scrolled .city-trigger,
+.topbar.scrolled .icon-btn:not(.active) {
+    background: var(--control-bg);
+    border-color: var(--control-stroke);
+    color: var(--text-primary);
+}
+
+.topbar.scrolled .city-trigger:hover,
+.topbar.scrolled .icon-btn:not(.active):hover {
+    background: var(--control-hover);
+}
+
+.icon-btn.spinning svg {
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+/* Collapsible Fluent Flyout Drawers */
+.drawer {
+    position: relative;
+    z-index: 18;
+    margin: 0 12px;
+    border-radius: var(--radius-card);
+    background: var(--drawer-bg);
+    border: 1px solid var(--card-stroke);
+    box-shadow: var(--drawer-shadow);
+    overflow: hidden;
+    transition: max-height 0.22s ease, opacity 0.18s ease, margin-bottom 0.18s ease;
+    max-height: 0;
+    opacity: 0;
+    margin-bottom: 0;
+    border-width: 0;
+}
+
+.drawer.open {
+    max-height: 350px;
+    opacity: 1;
+    margin-bottom: 8px;
+    border-width: 1px;
+}
+
+/* Preview Strip */
+.preview-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 9px 10px;
+}
+
+.scene-pill {
+    padding: 4px 10px;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--control-stroke);
+    background: var(--control-bg);
+    color: var(--text-primary);
+    font-size: 11.5px;
+    cursor: pointer;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.scene-pill:hover {
+    background: var(--control-hover);
+}
+
+.scene-pill.active {
+    background: var(--accent);
+    color: var(--accent-text);
+    border-color: var(--accent);
+    font-weight: 600;
+}
+
+/* City Drawer */
+.city-drawer-inner {
+    padding: 10px;
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.search-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.search-input {
+    flex: 1;
+    height: 32px;
+    padding: 0 10px;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--control-stroke);
+    border-bottom-color: var(--text-muted);
+    background: var(--control-bg);
+    color: var(--text-primary);
+    font-size: 12.5px;
+    outline: none;
+}
+
+.search-input::placeholder {
+    color: var(--text-muted);
+}
+
+.search-input:focus {
+    border-color: var(--control-stroke);
+    border-bottom: 2px solid var(--accent);
+}
+
+.locate-btn {
+    height: 32px;
+    padding: 0 10px;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--control-stroke);
+    background: var(--control-bg);
+    color: var(--text-primary);
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.locate-btn:hover {
+    background: var(--control-hover);
+}
+
+.drawer-section-title {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin: 6px 2px 4px;
+    font-weight: 600;
+}
+
+.city-list {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.city-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 10px;
+    border-radius: var(--radius-control);
+    background: transparent;
+    cursor: pointer;
+    transition: background-color 0.12s ease;
+}
+
+.city-row:hover {
+    background: var(--control-subtle-hover);
+}
+
+.city-row.active {
+    background: var(--now-item-bg);
+    box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.city-row-main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.city-row-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.city-row-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.city-del-btn {
+    width: 24px;
+    height: 24px;
+    border-radius: var(--radius-control);
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.city-del-btn:hover {
+    background: var(--control-subtle-hover);
+    color: var(--text-primary);
+}
+
+.empty-hint {
+    font-size: 12px;
+    color: var(--text-muted);
+    text-align: center;
+    padding: 8px 0;
+}
+
+/* Main Scroll Area */
+.scroll-container {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 0 12px 16px;
+}
+
+.scroll-container::-webkit-scrollbar,
+.city-drawer-inner::-webkit-scrollbar {
+    width: 5px;
+}
+
+.scroll-container::-webkit-scrollbar-track,
+.city-drawer-inner::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.scroll-container::-webkit-scrollbar-thumb,
+.city-drawer-inner::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+}
+
+/* Toast Status */
+.status-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 14px;
+    transform: translate(-50%, 20px);
+    z-index: 40;
+    padding: 6px 14px;
+    border-radius: var(--radius-control);
+    background: var(--toast-bg);
+    color: var(--toast-text);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
+    font-size: 12px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    white-space: nowrap;
+}
+
+.status-toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+.status-toast.error {
+    background: #c42b1c;
+    color: #fff;
+}
+
+/* Enlarged Hero Section (dominates initial view above hourly forecast) */
+.hero {
+    min-height: calc(100vh - 214px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 12px 10px 26px;
+    color: #ffffff;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.30);
+}
+
+.hero-city {
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    line-height: 1.25;
+}
+
+.hero-temp {
+    font-size: 92px;
+    font-weight: 200;
+    line-height: 1.02;
+    margin: 6px 0 8px 16px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -3px;
+}
+
+.hero-condition {
+    font-size: 18px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.96);
+}
+
+.hero-hilow {
+    font-size: 15px;
+    font-weight: 500;
+    margin-top: 4px;
+    font-variant-numeric: tabular-nums;
+    color: rgba(255, 255, 255, 0.92);
+}
+
+.hero-meta {
+    margin-top: 10px;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.80);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+#hourly-card {
+    margin-bottom: 14px;
+}
+
+.badge-chip {
+    padding: 1px 7px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.22);
+    border: 1px solid rgba(255, 255, 255, 0.20);
+    font-size: 10px;
+}
+
+/* Windows 11 Fluent 2 Cards */
+.fluent-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-stroke);
+    box-shadow: var(--card-shadow);
+    border-radius: var(--radius-card);
+    padding: 11px 12px;
+    margin-bottom: 8px;
+    color: var(--text-primary);
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.card-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+    padding-bottom: 7px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--divider);
+}
+
+.card-header svg {
+    opacity: 0.86;
+    flex-shrink: 0;
+}
+
+/* Hourly Forecast */
+.hourly-strip {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+}
+
+.hourly-strip::-webkit-scrollbar {
+    display: none;
+}
+
+.hourly-item {
+    flex: 0 0 54px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 2px;
+    border-radius: var(--radius-control);
+    border: 1px solid transparent;
+    transition: background-color 0.12s ease;
+}
+
+.hourly-item:hover {
+    background: var(--control-subtle-hover);
+}
+
+.hourly-item.now {
+    background: var(--now-item-bg);
+    border-color: var(--now-item-stroke);
+}
+
+.hourly-time {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.hourly-item.now .hourly-time {
+    color: var(--accent);
+}
+
+.hourly-icon-wrap {
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.hourly-prob {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--accent-rain);
+    min-height: 12px;
+    line-height: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.hourly-temp {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+/* 7-Day Forecast */
+.daily-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.daily-item {
+    border-bottom: 1px solid var(--divider);
+}
+
+.daily-item:last-child {
+    border-bottom: none;
+}
+
+.daily-row {
+    display: grid;
+    grid-template-columns: 46px 38px 32px 1fr 32px;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 4px;
+    cursor: pointer;
+    border-radius: var(--radius-control);
+    transition: background-color 0.12s ease;
+}
+
+.daily-row:hover {
+    background: var(--control-subtle-hover);
+}
+
+.daily-day-col {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+}
+
+.daily-day {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.daily-date {
+    font-size: 10px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.daily-icon-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+}
+
+.daily-prob {
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--accent-rain);
+    margin-top: 1px;
+    font-variant-numeric: tabular-nums;
+}
+
+.daily-min {
+    text-align: right;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.daily-max {
+    text-align: left;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+.temp-bar-track {
+    position: relative;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--track-bg);
+    overflow: visible;
+}
+
+.temp-bar-fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: 999px;
+}
+
+.temp-now-dot {
+    position: absolute;
+    top: 50%;
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    background: var(--dot-bg);
+    border: 2px solid var(--accent);
+    transform: translate(-50%, -50%);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+}
+
+.daily-detail {
+    display: none;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px 12px;
+    padding: 4px 8px 10px;
+    font-size: 11.5px;
+    color: var(--text-secondary);
+}
+
+.daily-item.expanded .daily-detail {
+    display: grid;
+}
+
+.daily-detail-pair {
+    display: flex;
+    justify-content: space-between;
+    font-variant-numeric: tabular-nums;
+}
+
+.daily-detail-pair span:first-child {
+    color: var(--text-muted);
+}
+
+/* AQI Card */
+.aqi-main {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.aqi-value {
+    font-size: 26px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.aqi-level {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.aqi-pm {
+    margin-left: auto;
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.gradient-bar-track {
+    position: relative;
+    height: 5px;
+    border-radius: 999px;
+    margin: 8px 0 6px;
+}
+
+.aqi-bar {
+    background: linear-gradient(90deg, #10b981 0%, #f59e0b 28%, #f97316 48%, #ef4444 68%, #a855f7 86%, #7f1d1d 100%);
+}
+
+.uv-bar {
+    background: linear-gradient(90deg, #10b981 0%, #f59e0b 32%, #f97316 58%, #ef4444 80%, #a855f7 100%);
+}
+
+.bar-dot {
+    position: absolute;
+    top: 50%;
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    background: var(--dot-bg);
+    border: 2px solid var(--dot-stroke);
+    transform: translate(-50%, -50%);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+}
+
+.card-desc {
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    line-height: 1.35;
+}
+
+/* Bento Details Grid */
+.bento-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+}
+
+.bento-grid .fluent-card {
+    margin-bottom: 0;
+    min-height: 122px;
+    display: flex;
+    flex-direction: column;
+}
+
+.bento-grid .card-header {
+    padding-bottom: 5px;
+    margin-bottom: 5px;
+    border-bottom: none;
+}
+
+.metric-value {
+    font-size: 25px;
+    font-weight: 600;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+}
+
+.metric-unit {
+    font-size: 12.5px;
+    font-weight: 400;
+    margin-left: 2px;
+    color: var(--text-secondary);
+}
+
+.metric-sub {
+    font-size: 12px;
+    font-weight: 600;
+    margin-top: 2px;
+    color: var(--text-primary);
+}
+
+.metric-footer {
+    margin-top: auto;
+    padding-top: 6px;
+    font-size: 11px;
+    color: var(--text-secondary);
+    line-height: 1.3;
+}
+
+.compass-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-top: auto;
+}
+
+.arc-wrap {
+    display: flex;
+    justify-content: center;
+    margin: 2px 0;
+}
+
+.footer-attribution {
+    text-align: center;
+    font-size: 10.5px;
+    color: var(--text-muted);
+    padding: 12px 0 4px;
+}

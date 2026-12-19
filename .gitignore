@@ -1,0 +1,15 @@
+# Build outputs & downloaded SDKs
+dist/
+lib/
+
+# IDE & compiler artifacts
+.vs/
+bin/
+obj/
+*.user
+*.suo
+*.log
+
+# OS metadata
+Thumbs.db
+.DS_Store
