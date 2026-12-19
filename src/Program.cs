@@ -124,6 +124,12 @@ namespace TaskbarWeather
 
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
+                try { AppContext.SetSwitch("Switch.System.Windows.DoNotScaleForDpiChanges", false); } catch { }
+                if (System.Windows.Application.Current == null)
+                {
+                    System.Windows.Application wpfApp = new System.Windows.Application();
+                    wpfApp.ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown;
+                }
                 Application.Run(new TrayAppContext(showOnStart, debugMode, initialScene));
             }
             return 0;

@@ -91,7 +91,7 @@ namespace TaskbarWeather
 
         private readonly WeatherService _weatherService;
         private readonly AppConfig _config;
-        private readonly WeatherPopupForm _popup;
+        private readonly WeatherPopupWindow _popup;
         private readonly TaskbarWidgetForm _widget;
         private readonly SingleInstanceWindow _ipcWindow;
         private readonly NotifyIcon _notifyIcon;
@@ -142,7 +142,7 @@ namespace TaskbarWeather
             Rectangle wa = Screen.PrimaryScreen.WorkingArea;
             _lastAnchorPoint = new Point(wa.Right - 96, wa.Bottom);
 
-            _popup = new WeatherPopupForm(debugMode);
+            _popup = new WeatherPopupWindow(debugMode);
             if (!string.IsNullOrEmpty(initialScene))
             {
                 _popup.SetInitialPreviewScene(initialScene);
@@ -330,10 +330,10 @@ namespace TaskbarWeather
 
         private void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
         {
-            if (_popup == null || _popup.IsDisposed || !_popup.IsHandleCreated) return;
+            if (_popup == null) return;
             try
             {
-                _popup.BeginInvoke((MethodInvoker)delegate
+                _popup.Dispatcher.BeginInvoke((Action)delegate
                 {
                     bool lightNow = ConfigManager.IsTaskbarLightTheme();
                     if (lightNow != _lastTaskbarLightTheme)
@@ -972,6 +972,10 @@ namespace TaskbarWeather
             }
 
             _popup.Dispose();
+            if (System.Windows.Application.Current != null)
+            {
+                try { System.Windows.Application.Current.Shutdown(); } catch { }
+            }
             base.ExitThreadCore();
         }
     }

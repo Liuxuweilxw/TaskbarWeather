@@ -100,7 +100,7 @@ namespace TaskbarWeather
         private static HttpClient CreateHttpClient(int timeoutSeconds)
         {
             HttpClientHandler handler = new HttpClientHandler();
-            handler.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+            handler.AutomaticDecompression = DecompressionMethods.GZip;
             HttpClient client = new HttpClient(handler);
             client.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
             client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "TaskbarWeather/1.0");
