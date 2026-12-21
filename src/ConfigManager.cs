@@ -88,9 +88,22 @@ namespace TaskbarWeather
                 config.ThemeMode = "system";
             }
 
-            if (!config.ShowTaskbarWidget.HasValue)
+            if (!config.ShowDesktopCard.HasValue)
             {
-                config.ShowTaskbarWidget = true;
+                config.ShowDesktopCard = true;
+            }
+
+            if (config.DesktopCardSize != WidgetCardSize.Small &&
+                config.DesktopCardSize != WidgetCardSize.Medium &&
+                config.DesktopCardSize != WidgetCardSize.Large)
+            {
+                config.DesktopCardSize = WidgetCardSize.Medium;
+            }
+
+            if (config.DesktopCardStyle != WidgetCardStyle.Glass &&
+                config.DesktopCardStyle != WidgetCardStyle.Minimal)
+            {
+                config.DesktopCardStyle = WidgetCardStyle.Glass;
             }
 
             config.AutoStart = IsAutoStartEnabled();

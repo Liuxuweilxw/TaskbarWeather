@@ -234,6 +234,28 @@ namespace TaskbarWeather
             return Color.FromRgb(255, 69, 58);
         }
 
+        public static Color GetAqiColor(int aqi, bool isLight)
+        {
+            if (aqi <= 50) return isLight ? Color.FromRgb(5, 150, 105) : Color.FromRgb(52, 211, 153);
+            if (aqi <= 100) return isLight ? Color.FromRgb(217, 119, 6) : Color.FromRgb(251, 191, 36);
+            if (aqi <= 150) return isLight ? Color.FromRgb(234, 88, 12) : Color.FromRgb(251, 146, 60);
+            if (aqi <= 200) return isLight ? Color.FromRgb(220, 38, 38) : Color.FromRgb(248, 113, 113);
+            return isLight ? Color.FromRgb(147, 51, 234) : Color.FromRgb(192, 132, 252);
+        }
+
+        public static string GetBeaufortShort(double windKmh)
+        {
+            if (windKmh < 1.0) return "0级";
+            if (windKmh < 6.0) return "1级";
+            if (windKmh < 12.0) return "2级";
+            if (windKmh < 20.0) return "3级";
+            if (windKmh < 29.0) return "4级";
+            if (windKmh < 39.0) return "5级";
+            if (windKmh < 50.0) return "6级";
+            if (windKmh < 62.0) return "7级";
+            return "8级+";
+        }
+
         private static Pen MakeRoundPen(Brush brush, double thickness)
         {
             Pen pen = new Pen(brush, thickness);
@@ -424,6 +446,19 @@ namespace TaskbarWeather
                 case "cloud-rain":
                     group.Children.Add(new GeometryDrawing(null, MakeRoundPen(brush, 2.0), ParseFrozen(
                         "M20,16.58 A5,5 0 0 0 18,7 L16.74,7 A8,8 0 1 0 4,15.25 M8,16 L8,20 M12,18 L12,22 M16,16 L16,20")));
+                    break;
+                case "settings":
+                    group.Children.Add(new GeometryDrawing(null, MakeRoundPen(brush, 1.9), new EllipseGeometry(new Point(12, 12), 3.1, 3.1)));
+                    group.Children.Add(new GeometryDrawing(null, MakeRoundPen(brush, 1.9), ParseFrozen(
+                        "M19.4,15 A1.65,1.65 0 0 0 19.73,16.82 L19.79,16.88 A2,2 0 0 1 16.96,19.71 L16.9,19.65 " +
+                        "A1.65,1.65 0 0 0 15.08,19.32 A1.65,1.65 0 0 0 14,20.83 L14,21 A2,2 0 0 1 10,21 L10,20.91 " +
+                        "A1.65,1.65 0 0 0 8.92,19.4 A1.65,1.65 0 0 0 7.1,19.73 L7.04,19.79 A2,2 0 0 1 4.21,16.96 " +
+                        "L4.27,16.9 A1.65,1.65 0 0 0 4.6,15.08 A1.65,1.65 0 0 0 3.09,14 L3,14 A2,2 0 0 1 3,10 " +
+                        "L3.09,10 A1.65,1.65 0 0 0 4.6,8.92 A1.65,1.65 0 0 0 4.27,7.1 L4.21,7.04 A2,2 0 0 1 7.04,4.21 " +
+                        "L7.1,4.27 A1.65,1.65 0 0 0 8.92,4.6 A1.65,1.65 0 0 0 10,3.09 L10,3 A2,2 0 0 1 14,3 " +
+                        "L14,3.09 A1.65,1.65 0 0 0 15.08,4.6 A1.65,1.65 0 0 0 16.9,4.27 L16.96,4.21 " +
+                        "A2,2 0 0 1 19.79,7.04 L19.73,7.1 A1.65,1.65 0 0 0 19.4,8.92 A1.65,1.65 0 0 0 20.91,10 " +
+                        "L21,10 A2,2 0 0 1 21,14 L20.91,14 A1.65,1.65 0 0 0 19.4,15 Z")));
                     break;
             }
 

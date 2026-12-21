@@ -92,20 +92,27 @@ namespace TaskbarWeather
         private readonly WeatherService _weatherService;
         private readonly AppConfig _config;
         private readonly WeatherPopupWindow _popup;
-        private readonly TaskbarWidgetForm _widget;
+        private readonly DesktopWidgetWindow _desktopCard;
         private readonly SingleInstanceWindow _ipcWindow;
         private readonly NotifyIcon _notifyIcon;
         private readonly ContextMenuStrip _menu;
         private readonly Timer _refreshTimer;
-        private readonly Timer _topMostTimer;
-        private readonly Timer _hoverOpenTimer;
-        private readonly Timer _trayHoverPollTimer;
+
+        private readonly ToolStripMenuItem _cardShowItem;
+        private readonly ToolStripMenuItem _cardSmallItem;
+        private readonly ToolStripMenuItem _cardMediumItem;
+        private readonly ToolStripMenuItem _cardLargeItem;
+        private readonly ToolStripMenuItem _cardGlassItem;
+        private readonly ToolStripMenuItem _cardMinimalItem;
+        private readonly ToolStripMenuItem _cardDesktopLayerItem;
+        private readonly ToolStripMenuItem _cardTopMostItem;
+        private readonly ToolStripMenuItem _cardLockItem;
+
         private readonly ToolStripMenuItem _styleBadgeItem;
         private readonly ToolStripMenuItem _styleIconItem;
         private readonly ToolStripMenuItem _themeSystemItem;
         private readonly ToolStripMenuItem _themeLightItem;
         private readonly ToolStripMenuItem _themeDarkItem;
-        private readonly ToolStripMenuItem _widgetVisibleItem;
         private readonly ToolStripMenuItem _autoStartItem;
 
         private TrayIconHandle _currentIconHandle;
@@ -115,29 +122,21 @@ namespace TaskbarWeather
         private bool _isFetching;
         private int _searchSeq;
         private Point _lastAnchorPoint;
-        private readonly bool _showOnStart;
         private bool _lastTaskbarLightTheme;
-        private Point _hoverStartCursor;
-        private Rectangle _hoverAnchorRect;
-        private bool _hoverFromWidget;
         private DateTime _lastClickCloseUtc;
-        private DateTime? _trayHoverSinceUtc;
         private IntPtr _cachedTrayIconHwnd;
         private uint _cachedTrayIconId;
         private bool _hasCachedTrayIconInfo;
-        private Point _lastPollCursor = new Point(int.MinValue, int.MinValue);
-        private Rectangle _cachedTaskbarRect;
-        private int _taskbarRectTick;
         private string _lastTrayRenderSig;
 
-        public TrayAppContext(bool showOnStart, bool debugMode, string initialScene)
+        public TrayAppContext(bool explicitShow, bool silentStart, bool debugMode, string initialScene)
         {
-            _showOnStart = showOnStart;
             _previewScene = initialScene;
             _previewLabel = "";
             _weatherService = new WeatherService();
             _config = ConfigManager.LoadConfig();
             _currentWeather = ConfigManager.LoadCache();
+            _lastTaskbarLightTheme = ConfigManager.IsTaskbarLightTheme();
 
             Rectangle wa = Screen.PrimaryScreen.WorkingArea;
             _lastAnchorPoint = new Point(wa.Right - 96, wa.Bottom);
@@ -155,80 +154,106 @@ namespace TaskbarWeather
             _popup.AutoLocateRequested += OnAutoLocateRequested;
             _popup.ToggleUnitRequested += OnToggleUnitRequested;
             _popup.PreviewSceneChanged += OnPreviewSceneChanged;
+            _popup.ThemeChanged += SetThemeMode;
+            _popup.TrayStyleChanged += SetTrayStyle;
+            _popup.AutoStartToggled += ToggleAutoStart;
+            _popup.ShowDesktopCardToggled += ToggleDesktopCardVisible;
+            _popup.DesktopCardSizeChanged += SetDesktopCardSize;
+            _popup.DesktopCardStyleChanged += SetDesktopCardStyle;
+            _popup.DesktopCardTopMostToggled += ToggleDesktopCardTopMost;
+            _popup.DesktopCardLockedToggled += ToggleDesktopCardLocked;
+            _popup.DesktopCardResetPositionRequested += ResetDesktopCardPosition;
             _popup.UiReady += OnUiReady;
 
-            uint showPopupMsg = RegisterWindowMessage(Program.ShowPopupMessageName);
-            _ipcWindow = new SingleInstanceWindow(showPopupMsg, delegate { ShowPopupAnchored(true); });
+            _desktopCard = new DesktopWidgetWindow();
+            _desktopCard.SizeChangedByUser += SetDesktopCardSize;
+            _desktopCard.StyleChangedByUser += SetDesktopCardStyle;
+            _desktopCard.ThemeChangedByUser += SetThemeMode;
+            _desktopCard.TopMostChangedByUser += SetDesktopCardTopMost;
+            _desktopCard.LockedChangedByUser += SetDesktopCardLocked;
+            _desktopCard.PositionChanged += OnDesktopCardPositionChanged;
+            _desktopCard.OpenDetailsRequested += OnDesktopCardOpenDetails;
+            _desktopCard.RefreshRequested += OnRefreshRequested;
+            _desktopCard.SelectCityRequested += OnSelectCityRequested;
+            _desktopCard.HideRequested += delegate { SetShowDesktopCard(false); };
 
-            _widget = new TaskbarWidgetForm(_config.WidgetX, _config.WidgetY);
-            _widget.WidgetClicked += OnWidgetClicked;
-            _widget.WidgetHovered += OnWidgetHovered;
-            _widget.PositionChanged += OnWidgetPositionChanged;
-            _widget.ContextMenuRequested += OnWidgetContextMenuRequested;
+            uint showPopupMsg = RegisterWindowMessage(Program.ShowPopupMessageName);
+            _ipcWindow = new SingleInstanceWindow(showPopupMsg, delegate { ShowPopupAnchored(true, true); });
 
             ContextMenuStrip menu = new ContextMenuStrip();
             _menu = menu;
+
             ToolStripMenuItem showItem = new ToolStripMenuItem("显示天气详情");
-            showItem.Click += (s, e) => ShowPopupAnchored();
+            showItem.Click += delegate { ShowPopupAnchored(true, true); };
 
             ToolStripMenuItem refreshItem = new ToolStripMenuItem("立即刷新");
-            refreshItem.Click += (s, e) => OnRefreshRequested();
+            refreshItem.Click += delegate { OnRefreshRequested(); };
 
-            _widgetVisibleItem = new ToolStripMenuItem("显示任务栏天气挂件");
-            _widgetVisibleItem.CheckOnClick = false;
-            _widgetVisibleItem.Checked = (_config.ShowTaskbarWidget != false);
-            _widgetVisibleItem.Click += (s, e) => ToggleWidgetVisible();
+            ToolStripMenuItem cardMenu = new ToolStripMenuItem("桌面卡片");
+            _cardShowItem = new ToolStripMenuItem("显示桌面卡片");
+            _cardShowItem.Click += delegate { ToggleDesktopCardVisible(); };
+            _cardSmallItem = new ToolStripMenuItem("尺寸：小号 (1×1)");
+            _cardSmallItem.Click += delegate { SetDesktopCardSize(WidgetCardSize.Small); };
+            _cardMediumItem = new ToolStripMenuItem("尺寸：中号 (2×1)");
+            _cardMediumItem.Click += delegate { SetDesktopCardSize(WidgetCardSize.Medium); };
+            _cardLargeItem = new ToolStripMenuItem("尺寸：大号 (2×2)");
+            _cardLargeItem.Click += delegate { SetDesktopCardSize(WidgetCardSize.Large); };
+            _cardGlassItem = new ToolStripMenuItem("风格：磨砂玻璃 (Glass)");
+            _cardGlassItem.Click += delegate { SetDesktopCardStyle(WidgetCardStyle.Glass); };
+            _cardMinimalItem = new ToolStripMenuItem("风格：极简纯色 (Minimal)");
+            _cardMinimalItem.Click += delegate { SetDesktopCardStyle(WidgetCardStyle.Minimal); };
+            _cardDesktopLayerItem = new ToolStripMenuItem("层级：贴附桌面壁纸层");
+            _cardDesktopLayerItem.Click += delegate { SetDesktopCardTopMost(false); };
+            _cardTopMostItem = new ToolStripMenuItem("层级：置顶悬浮");
+            _cardTopMostItem.Click += delegate { SetDesktopCardTopMost(true); };
+            _cardLockItem = new ToolStripMenuItem("锁定位置");
+            _cardLockItem.Click += delegate { ToggleDesktopCardLocked(); };
+            ToolStripMenuItem cardResetPosItem = new ToolStripMenuItem("重置到右上角");
+            cardResetPosItem.Click += delegate { ResetDesktopCardPosition(); };
 
-            ToolStripMenuItem resetWidgetPosItem = new ToolStripMenuItem("重置挂件位置");
-            resetWidgetPosItem.Click += (s, e) => ResetWidgetPosition();
+            cardMenu.DropDownItems.Add(_cardShowItem);
+            cardMenu.DropDownItems.Add(new ToolStripSeparator());
+            cardMenu.DropDownItems.Add(_cardSmallItem);
+            cardMenu.DropDownItems.Add(_cardMediumItem);
+            cardMenu.DropDownItems.Add(_cardLargeItem);
+            cardMenu.DropDownItems.Add(new ToolStripSeparator());
+            cardMenu.DropDownItems.Add(_cardGlassItem);
+            cardMenu.DropDownItems.Add(_cardMinimalItem);
+            cardMenu.DropDownItems.Add(new ToolStripSeparator());
+            cardMenu.DropDownItems.Add(_cardDesktopLayerItem);
+            cardMenu.DropDownItems.Add(_cardTopMostItem);
+            cardMenu.DropDownItems.Add(_cardLockItem);
+            cardMenu.DropDownItems.Add(cardResetPosItem);
 
             ToolStripMenuItem styleMenu = new ToolStripMenuItem("托盘图标样式");
             _styleBadgeItem = new ToolStripMenuItem("温度 + 天气图形");
-            _styleBadgeItem.CheckOnClick = false;
-            _styleBadgeItem.Checked = (_config.TrayStyle == "badge");
-            _styleBadgeItem.Click += (s, e) => SetTrayStyle("badge");
-
+            _styleBadgeItem.Click += delegate { SetTrayStyle("badge"); };
             _styleIconItem = new ToolStripMenuItem("仅天气图形");
-            _styleIconItem.CheckOnClick = false;
-            _styleIconItem.Checked = (_config.TrayStyle == "icon");
-            _styleIconItem.Click += (s, e) => SetTrayStyle("icon");
-
+            _styleIconItem.Click += delegate { SetTrayStyle("icon"); };
             styleMenu.DropDownItems.Add(_styleBadgeItem);
             styleMenu.DropDownItems.Add(_styleIconItem);
 
             ToolStripMenuItem themeMenu = new ToolStripMenuItem("外观主题");
             _themeSystemItem = new ToolStripMenuItem("跟随系统");
-            _themeSystemItem.CheckOnClick = false;
-            _themeSystemItem.Checked = (_config.ThemeMode == "system" || string.IsNullOrEmpty(_config.ThemeMode));
-            _themeSystemItem.Click += (s, e) => SetThemeMode("system");
-
+            _themeSystemItem.Click += delegate { SetThemeMode("system"); };
             _themeLightItem = new ToolStripMenuItem("浅色");
-            _themeLightItem.CheckOnClick = false;
-            _themeLightItem.Checked = (_config.ThemeMode == "light");
-            _themeLightItem.Click += (s, e) => SetThemeMode("light");
-
+            _themeLightItem.Click += delegate { SetThemeMode("light"); };
             _themeDarkItem = new ToolStripMenuItem("深色");
-            _themeDarkItem.CheckOnClick = false;
-            _themeDarkItem.Checked = (_config.ThemeMode == "dark");
-            _themeDarkItem.Click += (s, e) => SetThemeMode("dark");
-
+            _themeDarkItem.Click += delegate { SetThemeMode("dark"); };
             themeMenu.DropDownItems.Add(_themeSystemItem);
             themeMenu.DropDownItems.Add(_themeLightItem);
             themeMenu.DropDownItems.Add(_themeDarkItem);
 
             _autoStartItem = new ToolStripMenuItem("开机自动启动");
-            _autoStartItem.CheckOnClick = false;
-            _autoStartItem.Checked = _config.AutoStart;
-            _autoStartItem.Click += (s, e) => ToggleAutoStart();
+            _autoStartItem.Click += delegate { ToggleAutoStart(); };
 
             ToolStripMenuItem exitItem = new ToolStripMenuItem("退出");
-            exitItem.Click += (s, e) => ExitThread();
+            exitItem.Click += delegate { ExitThread(); };
 
             menu.Items.Add(showItem);
             menu.Items.Add(refreshItem);
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add(_widgetVisibleItem);
-            menu.Items.Add(resetWidgetPosItem);
+            menu.Items.Add(cardMenu);
             menu.Items.Add(styleMenu);
             menu.Items.Add(themeMenu);
             menu.Items.Add(_autoStartItem);
@@ -239,13 +264,14 @@ namespace TaskbarWeather
             _notifyIcon.ContextMenuStrip = menu;
             _notifyIcon.Visible = true;
             _notifyIcon.MouseClick += OnTrayMouseClick;
-            _notifyIcon.MouseMove += OnTrayMouseMove;
 
+            SyncMenuChecks();
             UpdateTrayVisuals();
-            if (_config.ShowTaskbarWidget != false)
+
+            bool showCard = (_config.ShowDesktopCard != false);
+            if (showCard)
             {
-                _widget.ShowWidget();
-                _widget.UpdateWeather(_currentWeather, _config.UseFahrenheit, _previewScene, _previewLabel);
+                _desktopCard.ShowWidget(_config, _currentWeather, _previewScene, _previewLabel);
             }
 
             _popup.PushConfig(_config);
@@ -255,76 +281,79 @@ namespace TaskbarWeather
                 _popup.PushWeather(_currentWeather);
             }
 
-            if (_showOnStart)
+            if (explicitShow || (!showCard && !silentStart))
             {
-                ShowPopupAnchored(true);
+                ShowPopupAnchored(true, true);
             }
 
             _refreshTimer = new Timer();
             _refreshTimer.Interval = RefreshIntervalMs;
-            _refreshTimer.Tick += (s, e) =>
+            _refreshTimer.Tick += delegate
             {
                 Task ignored = RefreshWeatherAsync(_config.CurrentCity, false);
             };
             _refreshTimer.Start();
 
-            _topMostTimer = new Timer();
-            _topMostTimer.Interval = 3000;
-            _topMostTimer.Tick += (s, e) =>
-            {
-                _widget.KeepOnTop();
-            };
-            if (_config.ShowTaskbarWidget != false)
-            {
-                _topMostTimer.Start();
-            }
-
             SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
-
-            _hoverOpenTimer = new Timer();
-            _hoverOpenTimer.Interval = 240;
-            _hoverOpenTimer.Tick += OnHoverOpenTick;
-
-            _trayHoverPollTimer = new Timer();
-            _trayHoverPollTimer.Interval = 350;
-            _trayHoverPollTimer.Tick += OnTrayHoverPollTick;
-            _trayHoverPollTimer.Start();
 
             _lastClickCloseUtc = DateTime.MinValue;
 
             Task startupFetch = RefreshWeatherAsync(_config.CurrentCity, true);
         }
 
-        private void ShowPopupAnchored()
+        private void SyncMenuChecks()
         {
-            ShowPopupAnchored(true, true);
-        }
+            bool showCard = (_config.ShowDesktopCard != false);
+            _cardShowItem.Checked = showCard;
+            _cardSmallItem.Checked = (_config.DesktopCardSize == WidgetCardSize.Small);
+            _cardMediumItem.Checked = (_config.DesktopCardSize == WidgetCardSize.Medium);
+            _cardLargeItem.Checked = (_config.DesktopCardSize == WidgetCardSize.Large);
+            _cardGlassItem.Checked = (_config.DesktopCardStyle == WidgetCardStyle.Glass);
+            _cardMinimalItem.Checked = (_config.DesktopCardStyle == WidgetCardStyle.Minimal);
+            _cardDesktopLayerItem.Checked = !_config.DesktopCardTopMost;
+            _cardTopMostItem.Checked = _config.DesktopCardTopMost;
+            _cardLockItem.Checked = _config.DesktopCardLocked;
 
-        private void ShowPopupAnchored(bool activate)
-        {
-            ShowPopupAnchored(activate, activate);
+            _styleBadgeItem.Checked = (_config.TrayStyle == "badge");
+            _styleIconItem.Checked = (_config.TrayStyle == "icon");
+
+            string tm = string.IsNullOrEmpty(_config.ThemeMode) ? "system" : _config.ThemeMode;
+            _themeSystemItem.Checked = (tm == "system");
+            _themeLightItem.Checked = (tm == "light");
+            _themeDarkItem.Checked = (tm == "dark");
+
+            _autoStartItem.Checked = _config.AutoStart;
         }
 
         private void ShowPopupAnchored(bool activate, bool waitForEnter)
         {
-            if (_widget != null && _widget.Visible)
+            Rectangle iconRect;
+            if (TryGetPromotedTrayIconRect(out iconRect))
             {
-                Rectangle wb = _widget.Bounds;
-                _popup.ShowNearRect(wb, new Point(wb.Left + wb.Width / 2, wb.Top + wb.Height / 2), activate, waitForEnter);
+                Point center = new Point(iconRect.Left + iconRect.Width / 2, iconRect.Top + iconRect.Height / 2);
+                _lastAnchorPoint = center;
+                _popup.ShowNearRect(iconRect, center, activate, waitForEnter);
+            }
+            else if (_desktopCard != null && _desktopCard.IsWidgetShown)
+            {
+                Rectangle cb = _desktopCard.GetVisibleCardRect();
+                _popup.ShowNearRect(cb, new Point(cb.Left + cb.Width / 2, cb.Top + cb.Height / 2), activate, waitForEnter);
             }
             else
             {
-                Rectangle iconRect;
-                if (TryGetPromotedTrayIconRect(out iconRect))
-                {
-                    Point center = new Point(iconRect.Left + iconRect.Width / 2, iconRect.Top + iconRect.Height / 2);
-                    _lastAnchorPoint = center;
-                    _popup.ShowNearRect(iconRect, center, activate, waitForEnter);
-                }
-                else
-                {
-                    _popup.ShowNearPoint(_lastAnchorPoint, activate, waitForEnter);
-                }
+                _popup.ShowNearPoint(_lastAnchorPoint, activate, waitForEnter);
+            }
+        }
+
+        private void OnDesktopCardOpenDetails(Rectangle cardBounds)
+        {
+            if (cardBounds.Width > 0 && cardBounds.Height > 0)
+            {
+                _popup.ShowNearRect(cardBounds, new Point(cardBounds.Left + cardBounds.Width / 2, cardBounds.Top + cardBounds.Height / 2), true, true);
+            }
+            else
+            {
+                ShowPopupAnchored(true, true);
             }
         }
 
@@ -335,14 +364,16 @@ namespace TaskbarWeather
             {
                 _popup.Dispatcher.BeginInvoke((Action)delegate
                 {
+                    WallpaperBackdrop.InvalidateCache();
                     bool lightNow = ConfigManager.IsTaskbarLightTheme();
                     if (lightNow != _lastTaskbarLightTheme)
                     {
                         _lastTaskbarLightTheme = lightNow;
                         UpdateTrayVisuals();
-                        _widget.SyncTaskbarTheme();
-                        _popup.PushConfig(_config);
                     }
+                    _desktopCard.RefreshWallpaperBackdrop();
+                    _desktopCard.PushConfig(_config);
+                    _popup.PushConfig(_config);
                 });
             }
             catch
@@ -351,147 +382,103 @@ namespace TaskbarWeather
             }
         }
 
-        private void OnWidgetHovered(Rectangle bounds, Point cursorPos)
+        private void OnDesktopCardPositionChanged(int x, int y)
         {
-            if (_popup.IsPopupShown) return;
-            if ((DateTime.UtcNow - _lastClickCloseUtc).TotalMilliseconds < 650 ||
-                (DateTime.UtcNow - _popup.LastDeactivateHideUtc).TotalMilliseconds < 400)
-            {
-                return;
-            }
-            if (!_hoverOpenTimer.Enabled)
-            {
-                _hoverFromWidget = true;
-                _hoverAnchorRect = bounds;
-                _hoverStartCursor = cursorPos;
-                _hoverOpenTimer.Start();
-            }
-        }
-
-        private void OnTrayMouseMove(object sender, MouseEventArgs e)
-        {
-            if (_popup.IsPopupShown) return;
-            if ((DateTime.UtcNow - _lastClickCloseUtc).TotalMilliseconds < 650 ||
-                (DateTime.UtcNow - _popup.LastDeactivateHideUtc).TotalMilliseconds < 400)
-            {
-                return;
-            }
-            if (!_hoverOpenTimer.Enabled)
-            {
-                _hoverFromWidget = false;
-                _hoverAnchorRect = Rectangle.Empty;
-                _hoverStartCursor = Cursor.Position;
-                _hoverOpenTimer.Start();
-            }
-        }
-
-        private void OnHoverOpenTick(object sender, EventArgs e)
-        {
-            _hoverOpenTimer.Stop();
-            if (_popup.IsPopupShown) return;
-            if ((DateTime.UtcNow - _lastClickCloseUtc).TotalMilliseconds < 650 ||
-                (DateTime.UtcNow - _popup.LastDeactivateHideUtc).TotalMilliseconds < 400)
-            {
-                return;
-            }
-
-            Point cur = Cursor.Position;
-            bool stillHovering;
-            if (_hoverFromWidget && !_hoverAnchorRect.IsEmpty)
-            {
-                stillHovering = Rectangle.Inflate(_hoverAnchorRect, 6, 6).Contains(cur);
-            }
-            else
-            {
-                stillHovering = Math.Abs(cur.X - _hoverStartCursor.X) <= 36 &&
-                                Math.Abs(cur.Y - _hoverStartCursor.Y) <= 36;
-            }
-            if (!stillHovering) return;
-
-            _lastAnchorPoint = cur;
-            if (_hoverFromWidget && !_hoverAnchorRect.IsEmpty)
-            {
-                _popup.ShowNearRect(_hoverAnchorRect, cur, false);
-            }
-            else
-            {
-                _popup.ShowNearPoint(cur, false);
-            }
-        }
-
-        private void OnWidgetClicked(Rectangle bounds, Point clickPos)
-        {
-            _hoverOpenTimer.Stop();
-            _lastAnchorPoint = new Point(bounds.Left + bounds.Width / 2, bounds.Top + bounds.Height / 2);
-
-            if (_popup.IsPopupShown)
-            {
-                _lastClickCloseUtc = DateTime.UtcNow;
-                _popup.HideWithFade(false);
-                return;
-            }
-
-            double msSinceDeactivate = (DateTime.UtcNow - _popup.LastDeactivateHideUtc).TotalMilliseconds;
-            if (msSinceDeactivate < 320)
-            {
-                return;
-            }
-
-            _popup.ShowNearRect(bounds, clickPos, true);
-        }
-
-        private void OnWidgetPositionChanged(Point newPos)
-        {
-            _config.WidgetX = newPos.X;
-            _config.WidgetY = newPos.Y;
+            _config.DesktopCardX = x;
+            _config.DesktopCardY = y;
             ConfigManager.SaveConfig(_config);
-        }
-
-        private void OnWidgetContextMenuRequested(Point screenPos)
-        {
-            _menu.Show(screenPos);
         }
 
         private void OnPreviewSceneChanged(string scene, string label)
         {
             _previewScene = string.IsNullOrEmpty(scene) ? null : scene;
             _previewLabel = label ?? "";
-            _widget.UpdateWeather(_currentWeather, _config.UseFahrenheit, _previewScene, _previewLabel);
+            _desktopCard.PushWeather(_currentWeather, _previewScene, _previewLabel);
         }
 
-        private void ToggleWidgetVisible()
+        private void ToggleDesktopCardVisible()
         {
-            bool next = (_config.ShowTaskbarWidget == false);
-            _config.ShowTaskbarWidget = next;
-            _widgetVisibleItem.Checked = next;
+            SetShowDesktopCard(_config.ShowDesktopCard == false);
+        }
+
+        private void SetShowDesktopCard(bool show)
+        {
+            _config.ShowDesktopCard = show;
             ConfigManager.SaveConfig(_config);
-            if (next)
+            SyncMenuChecks();
+            if (show)
             {
-                _widget.ShowWidget();
-                _widget.UpdateWeather(_currentWeather, _config.UseFahrenheit, _previewScene, _previewLabel);
-                _topMostTimer.Start();
+                _desktopCard.ShowWidget(_config, _currentWeather, _previewScene, _previewLabel);
             }
             else
             {
-                _topMostTimer.Stop();
-                _widget.HideWidget();
+                _desktopCard.HideWidget();
             }
+            _popup.PushConfig(_config);
         }
 
-        private void ResetWidgetPosition()
+        private void SetDesktopCardSize(WidgetCardSize size)
         {
-            _config.WidgetX = null;
-            _config.WidgetY = null;
+            _config.DesktopCardSize = size;
             ConfigManager.SaveConfig(_config);
-            _widget.ResetPosition();
-            if (_config.ShowTaskbarWidget == false)
+            SyncMenuChecks();
+            _desktopCard.PushConfig(_config);
+            _popup.PushConfig(_config);
+        }
+
+        private void SetDesktopCardStyle(WidgetCardStyle style)
+        {
+            _config.DesktopCardStyle = style;
+            ConfigManager.SaveConfig(_config);
+            SyncMenuChecks();
+            _desktopCard.PushConfig(_config);
+            _popup.PushConfig(_config);
+        }
+
+        private void ToggleDesktopCardTopMost()
+        {
+            SetDesktopCardTopMost(!_config.DesktopCardTopMost);
+        }
+
+        private void SetDesktopCardTopMost(bool topMost)
+        {
+            _config.DesktopCardTopMost = topMost;
+            ConfigManager.SaveConfig(_config);
+            SyncMenuChecks();
+            _desktopCard.PushConfig(_config);
+            _popup.PushConfig(_config);
+        }
+
+        private void ToggleDesktopCardLocked()
+        {
+            SetDesktopCardLocked(!_config.DesktopCardLocked);
+        }
+
+        private void SetDesktopCardLocked(bool locked)
+        {
+            _config.DesktopCardLocked = locked;
+            ConfigManager.SaveConfig(_config);
+            SyncMenuChecks();
+            _desktopCard.PushConfig(_config);
+            _popup.PushConfig(_config);
+        }
+
+        private void ResetDesktopCardPosition()
+        {
+            _config.DesktopCardX = null;
+            _config.DesktopCardY = null;
+            _config.ShowDesktopCard = true;
+            ConfigManager.SaveConfig(_config);
+            SyncMenuChecks();
+            if (!_desktopCard.IsWidgetShown)
             {
-                _config.ShowTaskbarWidget = true;
-                _widgetVisibleItem.Checked = true;
-                ConfigManager.SaveConfig(_config);
-                _widget.ShowWidget();
-                _topMostTimer.Start();
+                _desktopCard.ShowWidget(_config, _currentWeather, _previewScene, _previewLabel);
             }
+            else
+            {
+                _desktopCard.ResetPosition();
+            }
+            _popup.PushConfig(_config);
         }
 
         private void OnUiReady()
@@ -502,56 +489,6 @@ namespace TaskbarWeather
                 _currentWeather.UseFahrenheit = _config.UseFahrenheit;
                 _popup.PushWeather(_currentWeather);
             }
-        }
-
-        private bool IsNearTaskbarBand(Point cur)
-        {
-            int nowTick = Environment.TickCount;
-            bool rectStale = _cachedTaskbarRect.IsEmpty || unchecked(nowTick - _taskbarRectTick) >= 5000;
-
-            if (!_cachedTaskbarRect.IsEmpty && Rectangle.Inflate(_cachedTaskbarRect, 48, 48).Contains(cur))
-            {
-                if (rectStale)
-                {
-                    RefreshTaskbarRect(nowTick);
-                }
-                return true;
-            }
-
-            Rectangle sb = Screen.FromPoint(cur).Bounds;
-            bool nearEdge = (cur.X <= sb.Left + 120) || (cur.X >= sb.Right - 120) ||
-                            (cur.Y <= sb.Top + 120) || (cur.Y >= sb.Bottom - 120);
-            if (nearEdge && rectStale)
-            {
-                RefreshTaskbarRect(nowTick);
-                return !_cachedTaskbarRect.IsEmpty
-                    ? Rectangle.Inflate(_cachedTaskbarRect, 48, 48).Contains(cur)
-                    : true;
-            }
-            return false;
-        }
-
-        private void RefreshTaskbarRect(int nowTick)
-        {
-            _taskbarRectTick = nowTick;
-            try
-            {
-                IntPtr hTaskbar = FindWindow("Shell_TrayWnd", null);
-                if (hTaskbar != IntPtr.Zero)
-                {
-                    WIN32_RECT rc;
-                    if (GetWindowRect(hTaskbar, out rc) && rc.Right > rc.Left && rc.Bottom > rc.Top)
-                    {
-                        _cachedTaskbarRect = Rectangle.FromLTRB(rc.Left, rc.Top, rc.Right, rc.Bottom);
-                        return;
-                    }
-                }
-            }
-            catch
-            {
-                // Ignore
-            }
-            _cachedTaskbarRect = Rectangle.Empty;
         }
 
         private bool TryGetPromotedTrayIconRect(out Rectangle rect)
@@ -618,61 +555,8 @@ namespace TaskbarWeather
             }
         }
 
-        private void OnTrayHoverPollTick(object sender, EventArgs e)
-        {
-            if (_popup.IsPopupShown ||
-                (DateTime.UtcNow - _lastClickCloseUtc).TotalMilliseconds < 650 ||
-                (DateTime.UtcNow - _popup.LastDeactivateHideUtc).TotalMilliseconds < 400)
-            {
-                _trayHoverSinceUtc = null;
-                if (_trayHoverPollTimer.Interval != 350) _trayHoverPollTimer.Interval = 350;
-                return;
-            }
-
-            Point cur = Cursor.Position;
-            if (!_trayHoverSinceUtc.HasValue && cur == _lastPollCursor)
-            {
-                return;
-            }
-            _lastPollCursor = cur;
-
-            if (!IsNearTaskbarBand(cur))
-            {
-                _trayHoverSinceUtc = null;
-                if (_trayHoverPollTimer.Interval != 350) _trayHoverPollTimer.Interval = 350;
-                return;
-            }
-
-            if (_trayHoverPollTimer.Interval != 80) _trayHoverPollTimer.Interval = 80;
-
-            Rectangle iconRect;
-            if (TryGetPromotedTrayIconRect(out iconRect) &&
-                Rectangle.Inflate(iconRect, 4, 4).Contains(cur))
-            {
-                if (!_trayHoverSinceUtc.HasValue)
-                {
-                    _trayHoverSinceUtc = DateTime.UtcNow;
-                }
-                else if ((DateTime.UtcNow - _trayHoverSinceUtc.Value).TotalMilliseconds >= 220)
-                {
-                    _trayHoverSinceUtc = null;
-                    _hoverOpenTimer.Stop();
-                    _lastAnchorPoint = new Point(
-                        iconRect.Left + iconRect.Width / 2,
-                        iconRect.Top + iconRect.Height / 2);
-                    _popup.ShowNearRect(iconRect, cur, false);
-                }
-            }
-            else
-            {
-                _trayHoverSinceUtc = null;
-            }
-        }
-
         private void OnTrayMouseClick(object sender, MouseEventArgs e)
         {
-            _hoverOpenTimer.Stop();
-            _trayHoverSinceUtc = null;
             if (e.Button != MouseButtons.Left) return;
 
             Point cursor = Cursor.Position;
@@ -713,6 +597,7 @@ namespace TaskbarWeather
             EnsureCitySaved(city);
             ConfigManager.SaveConfig(_config);
             _popup.PushConfig(_config);
+            _desktopCard.PushConfig(_config);
             Task ignored = RefreshWeatherAsync(city, false);
         }
 
@@ -722,6 +607,7 @@ namespace TaskbarWeather
             _config.CurrentCity = city;
             ConfigManager.SaveConfig(_config);
             _popup.PushConfig(_config);
+            _desktopCard.PushConfig(_config);
             Task ignored = RefreshWeatherAsync(city, false);
         }
 
@@ -755,6 +641,7 @@ namespace TaskbarWeather
 
             ConfigManager.SaveConfig(_config);
             _popup.PushConfig(_config);
+            _desktopCard.PushConfig(_config);
             if (currentRemoved)
             {
                 Task ignored = RefreshWeatherAsync(_config.CurrentCity, false);
@@ -793,6 +680,7 @@ namespace TaskbarWeather
             _config.CurrentCity = detected;
             ConfigManager.SaveConfig(_config);
             _popup.PushConfig(_config);
+            _desktopCard.PushConfig(_config);
             _popup.PushStatus("已定位到 " + detected.Name, false);
             await RefreshWeatherAsync(detected, false);
         }
@@ -808,28 +696,27 @@ namespace TaskbarWeather
                 _popup.PushWeather(_currentWeather);
             }
             UpdateTrayVisuals();
-            _widget.UpdateWeather(_currentWeather, _config.UseFahrenheit, _previewScene, _previewLabel);
+            _desktopCard.PushConfig(_config);
+            _desktopCard.PushWeather(_currentWeather, _previewScene, _previewLabel);
         }
 
         private void SetTrayStyle(string style)
         {
-            _config.TrayStyle = style;
-            _styleBadgeItem.Checked = (style == "badge");
-            _styleIconItem.Checked = (style == "icon");
+            _config.TrayStyle = (style == "icon") ? "icon" : "badge";
             ConfigManager.SaveConfig(_config);
+            SyncMenuChecks();
             UpdateTrayVisuals();
-            _widget.UpdateWeather(_currentWeather, _config.UseFahrenheit, _previewScene, _previewLabel);
+            _popup.PushConfig(_config);
         }
 
         private void SetThemeMode(string mode)
         {
             if (mode != "light" && mode != "dark") mode = "system";
             _config.ThemeMode = mode;
-            _themeSystemItem.Checked = (mode == "system");
-            _themeLightItem.Checked = (mode == "light");
-            _themeDarkItem.Checked = (mode == "dark");
             ConfigManager.SaveConfig(_config);
+            SyncMenuChecks();
             _popup.PushConfig(_config);
+            _desktopCard.PushConfig(_config);
         }
 
         private void ToggleAutoStart()
@@ -837,8 +724,9 @@ namespace TaskbarWeather
             bool next = !_config.AutoStart;
             ConfigManager.SetAutoStart(next);
             _config.AutoStart = ConfigManager.IsAutoStartEnabled();
-            _autoStartItem.Checked = _config.AutoStart;
             ConfigManager.SaveConfig(_config);
+            SyncMenuChecks();
+            _popup.PushConfig(_config);
         }
 
         private async Task RefreshWeatherAsync(CityInfo city, bool silent)
@@ -857,7 +745,7 @@ namespace TaskbarWeather
                 _currentWeather = payload;
                 ConfigManager.SaveCache(payload);
                 UpdateTrayVisuals();
-                _widget.UpdateWeather(_currentWeather, _config.UseFahrenheit, _previewScene, _previewLabel);
+                _desktopCard.PushWeather(_currentWeather, _previewScene, _previewLabel);
                 _popup.PushWeather(payload);
                 if (!silent)
                 {
@@ -946,21 +834,15 @@ namespace TaskbarWeather
             _refreshTimer.Stop();
             _refreshTimer.Dispose();
 
-            _topMostTimer.Stop();
-            _topMostTimer.Dispose();
-
-            _hoverOpenTimer.Stop();
-            _hoverOpenTimer.Dispose();
-
-            _trayHoverPollTimer.Stop();
-            _trayHoverPollTimer.Dispose();
-
             if (_ipcWindow != null)
             {
                 _ipcWindow.DestroyHandle();
             }
 
-            _widget.Dispose();
+            if (_desktopCard != null)
+            {
+                _desktopCard.Dispose();
+            }
 
             _notifyIcon.Visible = false;
             _notifyIcon.Dispose();
@@ -972,6 +854,7 @@ namespace TaskbarWeather
             }
 
             _popup.Dispose();
+            _menu.Dispose();
             if (System.Windows.Application.Current != null)
             {
                 try { System.Windows.Application.Current.Shutdown(); } catch { }

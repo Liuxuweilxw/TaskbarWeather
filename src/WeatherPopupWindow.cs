@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -13,6 +14,7 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using DrawPoint = System.Drawing.Point;
@@ -116,6 +118,7 @@ namespace TaskbarWeather
         private bool _waitForEnterOrDeactivate;
         private bool _isTopbarScrolled;
         private bool _isPreviewOpen;
+        private bool _isSettingsOpen;
         private bool _isCityDrawerOpen;
         private bool _scrollSyncPending;
         private bool _uiReadyRaised;
@@ -144,6 +147,7 @@ namespace TaskbarWeather
         private TextBlock _topbarCityText;
         private StackPanel _cityTriggerContent;
         private Button _previewBtn;
+        private Button _settingsBtn;
         private Button _unitBtn;
         private Button _refreshBtn;
         private RotateTransform _refreshSpin;
@@ -151,6 +155,9 @@ namespace TaskbarWeather
 
         private Border _previewDrawer;
         private WrapPanel _previewStrip;
+        private Border _settingsDrawer;
+        private StackPanel _settingsContent;
+        private Style _flatBtnStyle;
         private Border _cityDrawer;
         private ScrollViewer _cityScroll;
         private TextBox _citySearchBox;
@@ -200,6 +207,15 @@ namespace TaskbarWeather
         public event Action AutoLocateRequested;
         public event Action ToggleUnitRequested;
         public event Action<string, string> PreviewSceneChanged;
+        public event Action<string> ThemeChanged;
+        public event Action<string> TrayStyleChanged;
+        public event Action AutoStartToggled;
+        public event Action ShowDesktopCardToggled;
+        public event Action<WidgetCardSize> DesktopCardSizeChanged;
+        public event Action<WidgetCardStyle> DesktopCardStyleChanged;
+        public event Action DesktopCardTopMostToggled;
+        public event Action DesktopCardLockedToggled;
+        public event Action DesktopCardResetPositionRequested;
         public event Action UiReady;
 
         public bool IsPopupShown
@@ -414,6 +430,7 @@ namespace TaskbarWeather
         private void BuildVisualTree()
         {
             Style flatBtnStyle = CreateFlatButtonStyle();
+            _flatBtnStyle = flatBtnStyle;
             Style thinSbStyle = CreateThinScrollViewerStyle();
 
             _rootGrid = new Grid();
@@ -443,6 +460,7 @@ namespace TaskbarWeather
             _appShell.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             _appShell.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             _appShell.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            _appShell.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             _appShell.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
             // Topbar
@@ -460,7 +478,7 @@ namespace TaskbarWeather
             _cityTrigger.Style = flatBtnStyle;
             _cityTrigger.Tag = new CornerRadius(6);
             _cityTrigger.Height = 30;
-            _cityTrigger.MaxWidth = 195;
+            _cityTrigger.MaxWidth = 175;
             _cityTrigger.HorizontalAlignment = HorizontalAlignment.Left;
             _cityTrigger.Padding = new Thickness(8, 0, 10, 0);
             _cityTrigger.BorderThickness = new Thickness(1);
@@ -476,12 +494,14 @@ namespace TaskbarWeather
             _topbarCityText.FontWeight = FontWeights.SemiBold;
             _topbarCityText.VerticalAlignment = VerticalAlignment.Center;
             _topbarCityText.TextTrimming = TextTrimming.CharacterEllipsis;
-            _topbarCityText.MaxWidth = 140;
+            _topbarCityText.MaxWidth = 120;
             _cityTrigger.Content = _cityTriggerContent;
             _cityTrigger.Click += delegate
             {
                 _isPreviewOpen = false;
                 _previewDrawer.Visibility = Visibility.Collapsed;
+                _isSettingsOpen = false;
+                _settingsDrawer.Visibility = Visibility.Collapsed;
                 _isCityDrawerOpen = !_isCityDrawerOpen;
                 _cityDrawer.Visibility = _isCityDrawerOpen ? Visibility.Visible : Visibility.Collapsed;
                 UpdateTopbarButtonStyles();
@@ -508,8 +528,24 @@ namespace TaskbarWeather
             {
                 _isCityDrawerOpen = false;
                 _cityDrawer.Visibility = Visibility.Collapsed;
+                _isSettingsOpen = false;
+                _settingsDrawer.Visibility = Visibility.Collapsed;
                 _isPreviewOpen = !_isPreviewOpen;
                 _previewDrawer.Visibility = _isPreviewOpen ? Visibility.Visible : Visibility.Collapsed;
+                UpdateTopbarButtonStyles();
+            };
+
+            _settingsBtn = MakeIconButton(flatBtnStyle, "设置与桌面卡片");
+            _settingsBtn.Margin = new Thickness(0, 0, 4, 0);
+            _settingsBtn.Click += delegate
+            {
+                _isCityDrawerOpen = false;
+                _cityDrawer.Visibility = Visibility.Collapsed;
+                _isPreviewOpen = false;
+                _previewDrawer.Visibility = Visibility.Collapsed;
+                _isSettingsOpen = !_isSettingsOpen;
+                _settingsDrawer.Visibility = _isSettingsOpen ? Visibility.Visible : Visibility.Collapsed;
+                if (_isSettingsOpen) RenderSettingsDrawer();
                 UpdateTopbarButtonStyles();
             };
 
@@ -542,6 +578,7 @@ namespace TaskbarWeather
             };
 
             actions.Children.Add(_previewBtn);
+            actions.Children.Add(_settingsBtn);
             actions.Children.Add(_unitBtn);
             actions.Children.Add(_refreshBtn);
             actions.Children.Add(_pinBtn);
@@ -655,6 +692,19 @@ namespace TaskbarWeather
             Grid.SetRow(_cityDrawer, 2);
             Panel.SetZIndex(_cityDrawer, 18);
             _appShell.Children.Add(_cityDrawer);
+
+            // Settings Drawer
+            _settingsDrawer = new Border();
+            _settingsDrawer.Margin = new Thickness(12, 0, 12, 8);
+            _settingsDrawer.CornerRadius = new CornerRadius(8);
+            _settingsDrawer.BorderThickness = new Thickness(1);
+            _settingsDrawer.Padding = new Thickness(11, 10, 11, 8);
+            _settingsDrawer.Visibility = Visibility.Collapsed;
+            _settingsContent = new StackPanel();
+            _settingsDrawer.Child = _settingsContent;
+            Grid.SetRow(_settingsDrawer, 3);
+            Panel.SetZIndex(_settingsDrawer, 18);
+            _appShell.Children.Add(_settingsDrawer);
 
             // Main Scroll Content
             _mainScroll = new ScrollViewer();
@@ -800,7 +850,7 @@ namespace TaskbarWeather
             contentStack.Children.Add(_footerText);
 
             _mainScroll.Content = contentStack;
-            Grid.SetRow(_mainScroll, 3);
+            Grid.SetRow(_mainScroll, 4);
             _appShell.Children.Add(_mainScroll);
 
             _rootGrid.Children.Add(_appShell);
@@ -857,11 +907,13 @@ namespace TaskbarWeather
             AttachButtonHover(btn, delegate
             {
                 if (btn == _previewBtn && (_isPreviewOpen || !string.IsNullOrEmpty(_previewScene))) return _pal.Accent;
+                if (btn == _settingsBtn && _isSettingsOpen) return _pal.Accent;
                 if (btn == _pinBtn && _isPinned) return _pal.Accent;
                 return _isTopbarScrolled ? _pal.ControlHover : _pal.HeroTopBtnHover;
             }, delegate
             {
                 if (btn == _previewBtn && (_isPreviewOpen || !string.IsNullOrEmpty(_previewScene))) return _pal.Accent;
+                if (btn == _settingsBtn && _isSettingsOpen) return _pal.Accent;
                 if (btn == _pinBtn && _isPinned) return _pal.Accent;
                 return _isTopbarScrolled ? _pal.ControlBg : _pal.HeroTopBtnBg;
             });
@@ -941,6 +993,8 @@ namespace TaskbarWeather
 
             _previewDrawer.Background = _pal.DrawerBg;
             _previewDrawer.BorderBrush = _pal.CardStroke;
+            _settingsDrawer.Background = _pal.DrawerBg;
+            _settingsDrawer.BorderBrush = _pal.CardStroke;
             _cityDrawer.Background = _pal.DrawerBg;
             _cityDrawer.BorderBrush = _pal.CardStroke;
             _citySearchBox.Background = _pal.ControlBg;
@@ -979,6 +1033,7 @@ namespace TaskbarWeather
 
             bool previewActive = _isPreviewOpen || !string.IsNullOrEmpty(_previewScene);
             StyleSingleAction(_previewBtn, "sparkle", previewActive, bg, stroke, ink);
+            StyleSingleAction(_settingsBtn, "settings", _isSettingsOpen, bg, stroke, ink);
             _unitBtn.Background = bg;
             _unitBtn.BorderBrush = stroke;
             _unitBtn.Foreground = ink;
@@ -1777,6 +1832,88 @@ namespace TaskbarWeather
             RenderAll();
         }
 
+        private void RenderSettingsDrawer()
+        {
+            if (_settingsContent == null) return;
+            _settingsContent.Children.Clear();
+
+            AddSettingSection("桌面卡片");
+            WrapPanel cardRow = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
+            bool showCard = (_config == null || _config.ShowDesktopCard != false);
+            WidgetCardSize cSize = (_config != null) ? _config.DesktopCardSize : WidgetCardSize.Medium;
+            WidgetCardStyle cStyle = (_config != null) ? _config.DesktopCardStyle : WidgetCardStyle.Glass;
+            bool cTop = (_config != null && _config.DesktopCardTopMost);
+            bool cLock = (_config != null && _config.DesktopCardLocked);
+
+            cardRow.Children.Add(MakeOptionPill(showCard ? "✓ 显示卡片" : "显示卡片", showCard, delegate { if (ShowDesktopCardToggled != null) ShowDesktopCardToggled(); }));
+            cardRow.Children.Add(MakeOptionPill("小 1×1", cSize == WidgetCardSize.Small, delegate { if (DesktopCardSizeChanged != null) DesktopCardSizeChanged(WidgetCardSize.Small); }));
+            cardRow.Children.Add(MakeOptionPill("中 2×1", cSize == WidgetCardSize.Medium, delegate { if (DesktopCardSizeChanged != null) DesktopCardSizeChanged(WidgetCardSize.Medium); }));
+            cardRow.Children.Add(MakeOptionPill("大 2×2", cSize == WidgetCardSize.Large, delegate { if (DesktopCardSizeChanged != null) DesktopCardSizeChanged(WidgetCardSize.Large); }));
+            cardRow.Children.Add(MakeOptionPill("磨砂玻璃", cStyle == WidgetCardStyle.Glass, delegate { if (DesktopCardStyleChanged != null) DesktopCardStyleChanged(WidgetCardStyle.Glass); }));
+            cardRow.Children.Add(MakeOptionPill("极简纯色", cStyle == WidgetCardStyle.Minimal, delegate { if (DesktopCardStyleChanged != null) DesktopCardStyleChanged(WidgetCardStyle.Minimal); }));
+            cardRow.Children.Add(MakeOptionPill("贴附桌面", !cTop, delegate { if (cTop && DesktopCardTopMostToggled != null) DesktopCardTopMostToggled(); }));
+            cardRow.Children.Add(MakeOptionPill("置顶悬浮", cTop, delegate { if (!cTop && DesktopCardTopMostToggled != null) DesktopCardTopMostToggled(); }));
+            cardRow.Children.Add(MakeOptionPill(cLock ? "🔒 已锁定" : "锁定位置", cLock, delegate { if (DesktopCardLockedToggled != null) DesktopCardLockedToggled(); }));
+            cardRow.Children.Add(MakeOptionPill("重置位置", false, delegate { if (DesktopCardResetPositionRequested != null) DesktopCardResetPositionRequested(); }));
+            _settingsContent.Children.Add(cardRow);
+
+            string curTheme = (_config != null && !string.IsNullOrEmpty(_config.ThemeMode)) ? _config.ThemeMode : "system";
+            AddSettingSection("外观主题");
+            WrapPanel themeRow = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
+            themeRow.Children.Add(MakeOptionPill("跟随系统", curTheme == "system", delegate { if (ThemeChanged != null) ThemeChanged("system"); }));
+            themeRow.Children.Add(MakeOptionPill("浅色", curTheme == "light", delegate { if (ThemeChanged != null) ThemeChanged("light"); }));
+            themeRow.Children.Add(MakeOptionPill("深色", curTheme == "dark", delegate { if (ThemeChanged != null) ThemeChanged("dark"); }));
+            _settingsContent.Children.Add(themeRow);
+
+            string curTray = (_config != null && !string.IsNullOrEmpty(_config.TrayStyle)) ? _config.TrayStyle : "badge";
+            AddSettingSection("托盘样式");
+            WrapPanel trayRow = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
+            trayRow.Children.Add(MakeOptionPill("温度 + 图形", curTray == "badge", delegate { if (TrayStyleChanged != null) TrayStyleChanged("badge"); }));
+            trayRow.Children.Add(MakeOptionPill("仅天气图形", curTray == "icon", delegate { if (TrayStyleChanged != null) TrayStyleChanged("icon"); }));
+            _settingsContent.Children.Add(trayRow);
+
+            AddSettingSection("快捷操作");
+            WrapPanel actionRow = new WrapPanel { Margin = new Thickness(0, 0, 0, 0) };
+            bool autoOn = (_config != null && _config.AutoStart);
+            actionRow.Children.Add(MakeOptionPill(autoOn ? "✓ 开机自动启动" : "开机自动启动", autoOn, delegate { if (AutoStartToggled != null) AutoStartToggled(); }));
+            _settingsContent.Children.Add(actionRow);
+        }
+
+        private void AddSettingSection(string title)
+        {
+            _settingsContent.Children.Add(new TextBlock
+            {
+                Text = title,
+                FontSize = 11,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = _pal.TextMuted,
+                Margin = new Thickness(1, 2, 0, 5)
+            });
+        }
+
+        private Button MakeOptionPill(string label, bool active, Action onClick)
+        {
+            Button pill = new Button();
+            pill.Style = _flatBtnStyle;
+            pill.Tag = new CornerRadius(6);
+            pill.Content = label;
+            pill.FontSize = 11.2;
+            pill.FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
+            pill.Padding = new Thickness(9, 4, 9, 4);
+            pill.Margin = new Thickness(0, 0, 5, 5);
+            pill.BorderThickness = new Thickness(1);
+            pill.Background = active ? (Brush)_pal.Accent : _pal.ControlBg;
+            pill.BorderBrush = active ? (Brush)_pal.Accent : _pal.ControlStroke;
+            pill.Foreground = active ? _pal.AccentText : _pal.TextPrimary;
+            pill.Cursor = Cursors.Hand;
+            pill.Click += delegate(object s, RoutedEventArgs ev)
+            {
+                ev.Handled = true;
+                if (onClick != null) onClick();
+            };
+            return pill;
+        }
+
         public void PushConfig(AppConfig config)
         {
             _config = config;
@@ -1786,6 +1923,7 @@ namespace TaskbarWeather
             }
             if (_hwnd != IntPtr.Zero) ApplyWin11Chrome();
             RenderAll();
+            if (_isSettingsOpen) RenderSettingsDrawer();
         }
 
         public void PushSearchResults(string query, List<CityInfo> results)
@@ -2190,6 +2328,48 @@ namespace TaskbarWeather
             if (aqi <= 200) return "中度污染，外出建议佩戴防护口罩。";
             if (aqi <= 300) return "重度污染，尽量减少外出并开启空气净化。";
             return "严重污染，建议避免户外活动并紧闭门窗。";
+        }
+
+        public static void RenderSettingsVerificationSnapshot(string outPath)
+        {
+            WeatherPopupWindow win = new WeatherPopupWindow(false);
+            try
+            {
+                AppConfig cfg = new AppConfig();
+                cfg.ThemeMode = "dark";
+                cfg.CurrentCity = ConfigManager.DefaultCity();
+                cfg.SavedCities.Add(cfg.CurrentCity);
+                cfg.ShowDesktopCard = true;
+                cfg.DesktopCardSize = WidgetCardSize.Medium;
+                cfg.DesktopCardStyle = WidgetCardStyle.Glass;
+
+                win._config = cfg;
+                win._themeMode = "dark";
+                win._weather = WeatherPayload.CreateMockSample();
+                win._isSettingsOpen = true;
+                win._settingsDrawer.Visibility = Visibility.Visible;
+                win.RenderAll();
+                win.RenderSettingsDrawer();
+                win.UpdateTopbarButtonStyles();
+
+                win._rootGrid.Measure(new Size(LogicalWidth, LogicalHeight));
+                win._rootGrid.Arrange(new Rect(0, 0, LogicalWidth, LogicalHeight));
+                win._rootGrid.UpdateLayout();
+
+                RenderTargetBitmap rtb = new RenderTargetBitmap(LogicalWidth * 2, LogicalHeight * 2, 192, 192, PixelFormats.Pbgra32);
+                rtb.Render(win._rootGrid);
+
+                PngBitmapEncoder encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(rtb));
+                using (FileStream fs = new FileStream(outPath, FileMode.Create, FileAccess.Write))
+                {
+                    encoder.Save(fs);
+                }
+            }
+            finally
+            {
+                win.Dispose();
+            }
         }
 
         public void Dispose()

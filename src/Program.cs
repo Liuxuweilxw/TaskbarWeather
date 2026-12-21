@@ -58,7 +58,8 @@ namespace TaskbarWeather
             bool debugMode = false;
             string testOutPath = null;
             string initialScene = null;
-            string testPillDir = null;
+            string testUiDir = null;
+            string smokeWidgetPath = null;
 
             for (int i = 0; i < args.Length; i++)
             {
@@ -75,22 +76,29 @@ namespace TaskbarWeather
                 {
                     initialScene = args[++i];
                 }
-                else if (arg == "--test-pill" && i + 1 < args.Length)
+                else if (arg == "--test-ui" && i + 1 < args.Length)
                 {
-                    testPillDir = args[++i];
+                    testUiDir = args[++i];
+                }
+                else if (arg == "--smoke-widget" && i + 1 < args.Length)
+                {
+                    smokeWidgetPath = args[++i];
                 }
             }
-
-            bool showOnStart = explicitShow || !silentStart;
 
             if (testFetch)
             {
                 return RunSelfTest(testOutPath);
             }
 
-            if (!string.IsNullOrEmpty(testPillDir))
+            if (!string.IsNullOrEmpty(testUiDir))
             {
-                return TaskbarWidgetForm.RunPillSelfTest(testPillDir);
+                return RunUiSelfTest(testUiDir);
+            }
+
+            if (!string.IsNullOrEmpty(smokeWidgetPath))
+            {
+                return RunWidgetSmokeTest(smokeWidgetPath);
             }
 
             bool createdNew;
@@ -130,7 +138,7 @@ namespace TaskbarWeather
                     System.Windows.Application wpfApp = new System.Windows.Application();
                     wpfApp.ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown;
                 }
-                Application.Run(new TrayAppContext(showOnStart, debugMode, initialScene));
+                Application.Run(new TrayAppContext(explicitShow, silentStart, debugMode, initialScene));
             }
             return 0;
         }
@@ -198,6 +206,56 @@ namespace TaskbarWeather
                 Console.Write(output);
             }
             return exitCode;
+        }
+
+        private static int RunUiSelfTest(string outDir)
+        {
+            try
+            {
+                if (!Directory.Exists(outDir)) Directory.CreateDirectory(outDir);
+                if (System.Windows.Application.Current == null)
+                {
+                    System.Windows.Application wpfApp = new System.Windows.Application();
+                    wpfApp.ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown;
+                }
+                DesktopWidgetWindow.RenderVerificationSheets(outDir);
+                WeatherPopupWindow.RenderSettingsVerificationSnapshot(Path.Combine(outDir, "popup_dark_settings.png"));
+                return 0;
+            }
+            catch (Exception ex)
+            {
+                try
+                {
+                    File.WriteAllText(Path.Combine(outDir, "test_ui_error.txt"), ex.ToString(), Encoding.UTF8);
+                }
+                catch { }
+                return 1;
+            }
+        }
+
+        private static int RunWidgetSmokeTest(string reportPath)
+        {
+            try
+            {
+                if (System.Windows.Application.Current == null)
+                {
+                    System.Windows.Application wpfApp = new System.Windows.Application();
+                    wpfApp.ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown;
+                }
+                bool ok = DesktopWidgetWindow.RunLiveSmokeCheck(reportPath);
+                return ok ? 0 : 1;
+            }
+            catch (Exception ex)
+            {
+                try
+                {
+                    string dir = Path.GetDirectoryName(reportPath);
+                    if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                    File.WriteAllText(reportPath, "Exception=" + ex.ToString() + "\r\nResult=FAIL", Encoding.UTF8);
+                }
+                catch { }
+                return 1;
+            }
         }
     }
 }
