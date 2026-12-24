@@ -1,6 +1,8 @@
 # 任务栏天气 (TaskbarWeather)
 
-轻量级 Windows 10/11 原生系统托盘天气应用，采用 **100% 原生 .NET Framework 4.x + WPF (DirectX GPU 硬件加速)** 构建，**零 WebView2 依赖**，编译为单一独立可执行文件 `dist\TaskbarWeather.exe`（无需 Node.js、Python、Electron 或 NuGet SDK）。同时提供 **macOS / Deskset 风格桌面天气卡片** 与 **Windows 11 Fluent 2 动态天气详情弹窗**。
+轻量级 Windows 10/11 原生系统托盘天气应用，采用 **100% 原生 .NET Framework 4.x + WPF (DirectX GPU 硬件加速)** 构建，**零外部运行时依赖**，编译为单一独立可执行文件 `dist\TaskbarWeather.exe`（无需 Node.js、Python、Electron 或 NuGet SDK）。同时提供 **macOS / Deskset 风格桌面天气卡片** 与 **Windows 11 Fluent 2 动态天气详情弹窗**。
+
+> 更新说明见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 主要功能
 
@@ -18,14 +20,14 @@
   - 首屏约 `70%` 区域展示全窗实时动态天气动画（晴天、晴夜、多云、阴天、小雨、暴雨、雷暴、大雪、浓雾），向下滑动查看 **未来 7 天预报**（可点击展开）、**AQI 空气质量** 与 **8 张 Bento 详情卡片**。
 - **高对比系统托盘图标**：
   - 默认样式 **温度 + 天气图形**（可切换为 **仅天气图形**），自动适配浅色/深色任务栏。
-  - 左键点击托盘图标即可弹出实时天气动画悬浮窗；移出自动关闭，点击 `📌` 可固定。
+  - 鼠标悬停托盘图标显示当前城市、天气与温度提示；左键点击弹出实时天气动画悬浮窗，移出自动关闭，点击 `📌` 可固定。
 - **城市管理与实用特性**：
   - 内置 60 个国内外常用城市离线索引，结合 Open-Meteo / Nominatim 实时搜索及 IP 自动定位。
   - 每 15 分钟自动刷新、本地离线缓存、可选开机自动启动。
 
 ## 启动与性能设计
 
-- **单进程单文件**：零 WebView2（无 `msedgewebview2.exe` 多进程，无外部运行时/DLL 依赖）。
+- **单进程单文件**：无外部运行时或 DLL 依赖，启动迅速且后台占用极低。
 - **单实例激活 IPC**：运行中再次双击 `TaskbarWeather.exe` 会通过隐藏消息窗口（`TaskbarWeather_IPC_v1`）唤醒现有实例并显示详情弹窗。
 - **极低后台占用**：悬浮窗隐藏时立即解绑 `CompositionTarget.Rendering` 并清空可视化层，关闭 `3.5s` 后自动回收工作集；桌面壁纸仅在启动、拖放结束或壁纸变更时零锁读取裁剪一次。
 

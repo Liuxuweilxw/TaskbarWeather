@@ -128,6 +128,7 @@ namespace TaskbarWeather
         private uint _cachedTrayIconId;
         private bool _hasCachedTrayIconInfo;
         private string _lastTrayRenderSig;
+        private string _lastTrayTooltip;
 
         public TrayAppContext(bool explicitShow, bool silentStart, bool debugMode, string initialScene)
         {
@@ -768,8 +769,61 @@ namespace TaskbarWeather
             }
         }
 
+        private string BuildTrayTooltip()
+        {
+            string cityName = "";
+            if (_currentWeather != null && _currentWeather.City != null && !string.IsNullOrEmpty(_currentWeather.City.Name))
+            {
+                cityName = _currentWeather.City.Name;
+            }
+            else if (_config != null && _config.CurrentCity != null && !string.IsNullOrEmpty(_config.CurrentCity.Name))
+            {
+                cityName = _config.CurrentCity.Name;
+            }
+
+            if (_currentWeather == null || _currentWeather.Current == null)
+            {
+                string loadingTip = (string.IsNullOrEmpty(cityName) ? "任务栏天气" : cityName) + " · 正在获取天气...";
+                if (loadingTip.Length > 63) loadingTip = loadingTip.Substring(0, 62) + "…";
+                return loadingTip;
+            }
+
+            CurrentWeather cur = _currentWeather.Current;
+            string unit = _config.UseFahrenheit ? "°F" : "°C";
+            int temp = (int)Math.Round(TempHelper.ToDisplay(cur.Temperature, _config.UseFahrenheit), MidpointRounding.AwayFromZero);
+            int feels = (int)Math.Round(TempHelper.ToDisplay(cur.ApparentTemperature, _config.UseFahrenheit), MidpointRounding.AwayFromZero);
+            string cond = string.IsNullOrEmpty(cur.ConditionText) ? "天气" : cur.ConditionText;
+
+            string line1 = string.IsNullOrEmpty(cityName)
+                ? string.Format("{0} {1}{2}", cond, temp, unit)
+                : string.Format("{0} · {1} {2}{3}", cityName, cond, temp, unit);
+
+            string line2 = string.Format("体感 {0}{1}", feels, unit);
+            if (_currentWeather.Daily != null && _currentWeather.Daily.Count > 0)
+            {
+                DailyItem today = _currentWeather.Daily[0];
+                int hi = (int)Math.Round(TempHelper.ToDisplay(today.TempMax, _config.UseFahrenheit), MidpointRounding.AwayFromZero);
+                int lo = (int)Math.Round(TempHelper.ToDisplay(today.TempMin, _config.UseFahrenheit), MidpointRounding.AwayFromZero);
+                line2 = string.Format("{0} · 高 {1}° / 低 {2}°", line2, hi, lo);
+            }
+
+            string tip = line1 + "\n" + line2;
+            if (tip.Length > 63)
+            {
+                tip = tip.Substring(0, 62) + "…";
+            }
+            return tip;
+        }
+
         private void UpdateTrayVisuals()
         {
+            string tooltip = BuildTrayTooltip();
+            if (tooltip != _lastTrayTooltip)
+            {
+                _lastTrayTooltip = tooltip;
+                _notifyIcon.Text = tooltip;
+            }
+
             bool lightNow = ConfigManager.IsTaskbarLightTheme();
             _lastTaskbarLightTheme = lightNow;
 
@@ -803,9 +857,6 @@ namespace TaskbarWeather
             {
                 oldHandle.Dispose();
             }
-
-            // Suppress plain-text tooltip so hover displays the live animated weather popup cleanly
-            _notifyIcon.Text = "";
         }
 
         private void EnsureCitySaved(CityInfo city)
